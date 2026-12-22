@@ -1,10 +1,6 @@
+# Builds and deploys the app on every push to main. The sync job's image is
+# built separately, see cloudbuild.sys.yaml.
 steps:
-  - name: "gcr.io/cloud-builders/docker"
-    entrypoint: "bash"
-    args:
-      ["-c", "docker pull gcr.io/$PROJECT_ID/$REPO_NAME-app:latest || exit 0"]
-    waitFor: ["-"]
-    id: pull-app
   - name: "gcr.io/cloud-builders/docker"
     args:
       [
@@ -12,20 +8,18 @@ steps:
         "-f",
         "docker/Dockerfile.app",
         "-t",
+        "gcr.io/$PROJECT_ID/$REPO_NAME-app:$COMMIT_SHA",
+        "-t",
         "gcr.io/$PROJECT_ID/$REPO_NAME-app:latest",
         "--build-arg",
         "VITE_STATIC_HOST=${_VITE_STATIC_HOST}",
         "--build-arg",
         "VITE_CACHE_BUCKET=${_VITE_CACHE_BUCKET}",
-        "--cache-from",
-        "gcr.io/$PROJECT_ID/$REPO_NAME-app:latest",
         ".",
       ]
-    waitFor: [pull-app]
     id: build-app
   - name: "gcr.io/cloud-builders/docker"
-    args: ["push", "gcr.io/$PROJECT_ID/$REPO_NAME-app:latest"]
-    waitFor: [build-app]
+    args: ["push", "--all-tags", "gcr.io/$PROJECT_ID/$REPO_NAME-app"]
     id: push-app
   - name: "gcr.io/cloud-builders/gcloud"
     args:
@@ -34,43 +28,15 @@ steps:
         "deploy",
         "$REPO_NAME",
         "--image",
-        "gcr.io/$PROJECT_ID/$REPO_NAME-app:latest",
+        "gcr.io/$PROJECT_ID/$REPO_NAME-app:$COMMIT_SHA",
         "--region",
         "${_REGION}",
         "--platform",
         "managed",
       ]
-    waitFor: [push-app]
     id: deploy-app
-
-  - name: "gcr.io/cloud-builders/docker"
-    entrypoint: "bash"
-    args:
-      ["-c", "docker pull gcr.io/$PROJECT_ID/$REPO_NAME-sys:latest || exit 0"]
-    waitFor: ["-"]
-    id: pull-sys
-  - name: "gcr.io/cloud-builders/docker"
-    args:
-      [
-        "build",
-        "-f",
-        "docker/Dockerfile.sys",
-        "-t",
-        "gcr.io/$PROJECT_ID/$REPO_NAME-sys:latest",
-        "--cache-from",
-        "gcr.io/$PROJECT_ID/$REPO_NAME-sys:latest",
-        ".",
-      ]
-    waitFor: [pull-sys]
-    id: build-sys
-  - name: "gcr.io/cloud-builders/docker"
-    args: ["push", "gcr.io/$PROJECT_ID/$REPO_NAME-sys:latest"]
-    waitFor: [build-sys]
-    id: push-sys
 images:
-  [
-    "gcr.io/$PROJECT_ID/$REPO_NAME-app:latest",
-    "gcr.io/$PROJECT_ID/$REPO_NAME-sys:latest",
-  ]
+  - "gcr.io/$PROJECT_ID/$REPO_NAME-app:$COMMIT_SHA"
+  - "gcr.io/$PROJECT_ID/$REPO_NAME-app:latest"
 options:
   logging: CLOUD_LOGGING_ONLY

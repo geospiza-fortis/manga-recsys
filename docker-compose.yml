@@ -13,6 +13,8 @@ services:
   app:
     build:
       dockerfile: docker/Dockerfile.app
+      # the final image has no dev dependencies
+      target: build
     image: gcr.io/manga-recsys/manga-recsys-app:latest
     restart: always
     volumes:

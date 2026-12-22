@@ -1,0 +1,19 @@
+# Image for the sync-tar-to-gz job. Slow to build and rarely needed, so it is
+# not part of the deploy. Run by hand from the repository root:
+#   gcloud builds submit --project manga-recsys --config cloudbuild.sys.yaml .
+steps:
+  - name: "gcr.io/cloud-builders/docker"
+    args:
+      [
+        "build",
+        "-f",
+        "docker/Dockerfile.sys",
+        "-t",
+        "gcr.io/$PROJECT_ID/manga-recsys-sys:latest",
+        ".",
+      ]
+images:
+  - "gcr.io/$PROJECT_ID/manga-recsys-sys:latest"
+timeout: 3600s
+options:
+  logging: CLOUD_LOGGING_ONLY

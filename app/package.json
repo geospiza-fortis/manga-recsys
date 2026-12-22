@@ -13,29 +13,29 @@
     "@rollup/plugin-replace": "^5.0.2",
     "@sveltejs/adapter-node": "^1.0.0",
     "@sveltejs/kit": "^1.0.0",
-    "mdsvex": "^0.10.6",
-    "prettier": "^2.8.0",
-    "prettier-plugin-svelte": "^2.8.1",
-    "rehype-autolink-headings": "^6.1.1",
-    "rehype-katex-svelte": "^1.1.2",
-    "rehype-slug": "^5.1.0",
-    "remark-math": "^3.0.0",
-    "remark-toc": "^8.0.1",
-    "svelte": "^3.54.0",
-    "vite": "^4.0.0"
-  },
-  "type": "module",
-  "dependencies": {
-    "@google-cloud/storage": "^6.9.0",
     "fuse.js": "^6.6.2",
     "localforage": "^1.10.0",
     "lodash-es": "^4.17.21",
     "luxon": "^3.2.1",
     "marked": "^4.2.5",
     "mathjs": "^11.5.0",
+    "mdsvex": "^0.10.6",
+    "prettier": "^2.8.0",
+    "prettier-plugin-svelte": "^2.8.1",
     "prismjs": "^1.29.0",
+    "rehype-autolink-headings": "^6.1.1",
+    "rehype-katex-svelte": "^1.1.2",
+    "rehype-slug": "^5.1.0",
+    "remark-math": "^3.0.0",
+    "remark-toc": "^8.0.1",
+    "svelte": "^3.54.0",
     "tabulator-tables": "^5.4.3",
     "tippy.js": "^6.3.7",
-    "vis-network": "^9.1.2"
+    "vis-network": "^9.1.2",
+    "vite": "^4.0.0"
+  },
+  "type": "module",
+  "dependencies": {
+    "@google-cloud/storage": "^6.9.0"
   }
 }

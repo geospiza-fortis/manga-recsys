@@ -8,10 +8,12 @@ terraform {
 terraform {
   required_providers {
     google = {
-      source = "hashicorp/google"
+      source  = "hashicorp/google"
+      version = "~> 6.0"
     }
   }
-  required_version = ">= 0.13"
+  // the removed block below needs 1.7
+  required_version = ">= 1.7"
 }
 
 
@@ -46,6 +48,15 @@ resource "google_storage_bucket" "cache" {
   name                        = "${local.repo_name}-cache"
   location                    = "US"
   uniform_bucket_level_access = true
+  // the feed is only ever read back within 5 minutes of being written
+  lifecycle_rule {
+    condition {
+      age = 1
+    }
+    action {
+      type = "Delete"
+    }
+  }
 }
 
 resource "google_storage_bucket_iam_member" "default-public" {
@@ -56,12 +67,72 @@ resource "google_storage_bucket_iam_member" "default-public" {
 
 
 resource "google_project_service" "default" {
-  for_each = toset(["run", "cloudbuild", "iam"])
+  for_each = toset(["run", "cloudbuild", "iam", "artifactregistry"])
   service  = "${each.key}.googleapis.com"
 }
 
-resource "google_container_registry" "registry" {
-  location = "US"
+// Container Registry is shut down. Stop tracking it, but leave the old bucket
+// (artifacts.manga-recsys.appspot.com) alone so it can be deleted by hand.
+removed {
+  from = google_container_registry.registry
+  lifecycle {
+    destroy = false
+  }
+}
+
+// gcr.io/<project> now redirects here; the location and name are fixed by Google
+resource "google_artifact_registry_repository" "gcr" {
+  location      = "us"
+  repository_id = "gcr.io"
+  format        = "DOCKER"
+
+  // keep policies win over delete policies
+  cleanup_policies {
+    id     = "keep-recent"
+    action = "KEEP"
+    most_recent_versions {
+      keep_count = 3
+    }
+  }
+  cleanup_policies {
+    id     = "delete-old"
+    action = "DELETE"
+    condition {
+      older_than = "2592000s" // 30 days
+    }
+  }
+
+  depends_on = [google_project_service.default["artifactregistry"]]
+}
+
+resource "google_artifact_registry_repository_iam_member" "cloudbuild" {
+  location   = google_artifact_registry_repository.gcr.location
+  repository = google_artifact_registry_repository.gcr.name
+  role       = "roles/artifactregistry.writer"
+  member     = "serviceAccount:${google_service_account.cloudbuild.email}"
+}
+
+// the public app only needs to read and write its feed cache
+resource "google_service_account" "app" {
+  account_id = "app-${local.repo_name}"
+}
+
+resource "google_storage_bucket_iam_member" "app-cache" {
+  bucket = google_storage_bucket.cache.name
+  role   = "roles/storage.objectUser"
+  member = "serviceAccount:${google_service_account.app.email}"
+}
+
+// the sync job only needs the data bucket; rsync also reads bucket metadata
+resource "google_service_account" "sync" {
+  account_id = "sync-${local.repo_name}"
+}
+
+resource "google_storage_bucket_iam_member" "sync-data" {
+  for_each = toset(["roles/storage.objectUser", "roles/storage.legacyBucketReader"])
+  bucket   = google_storage_bucket.default.name
+  role     = each.key
+  member   = "serviceAccount:${google_service_account.sync.email}"
 }
 
 resource "google_service_account" "cloudbuild" {
@@ -70,14 +141,19 @@ resource "google_service_account" "cloudbuild" {
 
 resource "google_project_iam_member" "cloudbuild" {
   for_each = toset([
-    "roles/iam.serviceAccountUser",
     "roles/logging.logWriter",
     "roles/run.admin",
-    "roles/storage.admin"
   ])
   project = data.google_project.project.project_id
   role    = each.key
   member  = "serviceAccount:${google_service_account.cloudbuild.email}"
+}
+
+// deploying a service requires acting as its runtime account, and only that one
+resource "google_service_account_iam_member" "cloudbuild-app" {
+  service_account_id = google_service_account.app.name
+  role               = "roles/iam.serviceAccountUser"
+  member             = "serviceAccount:${google_service_account.cloudbuild.email}"
 }
 
 resource "google_cloudbuild_trigger" "github" {
@@ -98,7 +174,7 @@ resource "google_cloudbuild_trigger" "github" {
   service_account = google_service_account.cloudbuild.id
   depends_on = [
     google_project_service.default["cloudbuild"],
-    google_project_iam_member.cloudbuild["roles/iam.serviceAccountUser"],
+    google_service_account_iam_member.cloudbuild-app,
     google_project_iam_member.cloudbuild["roles/logging.logWriter"],
   ]
 }
@@ -109,8 +185,9 @@ resource "google_cloud_run_v2_service" "default" {
   location = local.region
 
   template {
+    service_account = google_service_account.app.email
     scaling {
-      max_instance_count = 20
+      max_instance_count = 2
     }
     containers {
       image = "gcr.io/${local.project_id}/${local.repo_name}-app:latest"
@@ -120,6 +197,11 @@ resource "google_cloud_run_v2_service" "default" {
   traffic {
     type    = "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST"
     percent = 100
+  }
+
+  // cloud build deploys each commit's image, so leave that to the pipeline
+  lifecycle {
+    ignore_changes = [client, client_version, template[0].containers[0].image, template[0].revision]
   }
 
   depends_on = [google_project_service.default["run"]]
@@ -138,16 +220,16 @@ output "service_url" {
 
 // add a cloud run job
 resource "google_cloud_run_v2_job" "sync-tar-to-gz" {
-  name         = "sync-tar-to-gz"
-  location     = local.region
-  launch_stage = "BETA"
+  name     = "sync-tar-to-gz"
+  location = local.region
 
   template {
     parallelism = 1
     task_count  = 1
     template {
-      max_retries = 0
-      timeout     = "3600s"
+      service_account = google_service_account.sync.email
+      max_retries     = 0
+      timeout         = "3600s"
       containers {
         image = "gcr.io/${local.project_id}/${local.repo_name}-sys:latest"
         command = [
