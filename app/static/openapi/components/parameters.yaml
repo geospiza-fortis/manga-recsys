@@ -1,8 +1,55 @@
-id:
+manga_id:
   name: id
   in: path
+  description: MangaDex id of the manga
   required: true
-  schema:
-    type: string
-    format: uuid
-    example: a1c7c817-4e59-43b7-9365-09675a149a6f
+  schema: { type: string, format: uuid }
+  example: a1c7c817-4e59-43b7-9365-09675a149a6f
+
+group_id:
+  name: group_id
+  in: path
+  description: MangaDex id of the scanlation group
+  required: true
+  schema: { type: string, format: uuid }
+  example: 00094e62-9bc6-44f2-b1e6-44a4df55f439
+
+plot_model:
+  name: model
+  in: path
+  description: Model that generated the embedding
+  required: true
+  schema: { $ref: "./schemas.yaml#/PlotModel" }
+  example: lsi
+
+plot_group:
+  name: group
+  in: path
+  description: Group that the tag belongs to
+  required: true
+  schema: { $ref: "./schemas.yaml#/PlotGroup" }
+  example: genre
+
+plot_tag:
+  name: tag
+  in: path
+  description: Name of the tag
+  required: true
+  schema: { type: string }
+  example: Action
+
+plot_reducer:
+  name: reducer
+  in: path
+  description: Dimensionality reduction method
+  required: true
+  schema: { $ref: "./schemas.yaml#/PlotReducer" }
+  example: PCA
+
+server:
+  name: server
+  in: query
+  description: Set to true to get the file directly, instead of a redirect to it
+  required: false
+  schema: { type: boolean, default: false }
+  example: true

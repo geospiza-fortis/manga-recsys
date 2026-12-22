@@ -1,6 +1,22 @@
-# Builds and deploys the app on every push to main. The sync job's image is
-# built separately, see cloudbuild.sys.yaml.
+# Builds, checks and deploys the app on every push to main. A failed check stops
+# the build before anything is pushed or deployed. The sync job's image is built
+# separately, see cloudbuild.sys.yaml.
 steps:
+  - name: "node:24-slim"
+    dir: app
+    entrypoint: npm
+    args: ["test"]
+    id: test-app
+  - name: "node:24-slim"
+    entrypoint: npx
+    args:
+      [
+        "--yes",
+        "@redocly/cli@1.34.25",
+        "lint",
+        "app/static/openapi/openapi.yaml",
+      ]
+    id: lint-openapi
   - name: "gcr.io/cloud-builders/docker"
     args:
       [
@@ -18,6 +34,61 @@ steps:
         ".",
       ]
     id: build-app
+  # Check the responses of the new image against the openapi spec. The other
+  # steps can reach it by name on the cloudbuild network.
+  - name: "gcr.io/cloud-builders/docker"
+    args:
+      [
+        "run",
+        "--detach",
+        "--name=app",
+        "--network=cloudbuild",
+        "gcr.io/$PROJECT_ID/$REPO_NAME-app:$COMMIT_SHA",
+      ]
+    id: start-app
+  - name: "node:24-slim"
+    entrypoint: node
+    args:
+      - "-e"
+      - |
+        const wait = async (attempts) => {
+          const resp = await fetch("http://app:8000/openapi/openapi.yaml").catch(() => null);
+          if (resp?.ok) return;
+          if (attempts <= 1) throw new Error("the app did not start");
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+          return wait(attempts - 1);
+        };
+        wait(30);
+    id: wait-for-app
+  # keep the version in sync with poetry.lock; see the README for why there are
+  # two of these
+  - name: "schemathesis/schemathesis:v3.17.5"
+    args:
+      [
+        "run",
+        "--checks=all",
+        "http://app:8000/openapi/openapi.yaml",
+        "--base-url=http://app:8000",
+        "--hypothesis-phases=explicit",
+        "--tag=manga-recommendation",
+        "--tag=group-recommendation",
+        "--tag=metadata",
+        "--tag=embedding-plots",
+      ]
+    id: check-api-examples
+  # the feed is left out, so that deploys don't depend on MangaDex being up
+  - name: "schemathesis/schemathesis:v3.17.5"
+    args:
+      [
+        "run",
+        "--checks=all",
+        "http://app:8000/openapi/openapi.yaml",
+        "--base-url=http://app:8000",
+        "--hypothesis-phases=generate",
+        "--hypothesis-max-examples=1",
+        "--tag=static",
+      ]
+    id: check-api-static
   - name: "gcr.io/cloud-builders/docker"
     args: ["push", "--all-tags", "gcr.io/$PROJECT_ID/$REPO_NAME-app"]
     id: push-app

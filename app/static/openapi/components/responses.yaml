@@ -1,0 +1,29 @@
+Redirect:
+  description: Redirect to the file in the storage bucket
+  headers:
+    Location:
+      required: true
+      schema:
+        type: string
+        format: uri
+
+MissingFile:
+  description: There is no file for these parameters. This comes from the storage bucket.
+  content:
+    application/xml:
+      schema:
+        type: string
+
+MissingFileForbidden:
+  description: Same as a 404, when the storage bucket does not reveal which files exist.
+  content:
+    application/xml:
+      schema:
+        type: string
+
+FeedUnavailable:
+  description: MangaDex did not return a usable response. This is not cached, so try again later.
+  content:
+    application/json:
+      schema:
+        $ref: "./schemas.yaml#/Error"

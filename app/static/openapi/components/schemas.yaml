@@ -1,81 +1,347 @@
+MangaRecommendations:
+  type: array
+  items:
+    type: object
+    additionalProperties: false
+    required:
+      - id
+      - name
+      - rec_id
+      - rec_name
+      - distance
+    properties:
+      id: { type: string, format: uuid }
+      name: { type: string }
+      rec_id: { type: string, format: uuid }
+      rec_name: { type: string }
+      distance:
+        description: Lower is more similar. Rounding can make this slightly negative.
+        type: number
+
+GroupRecommendations:
+  type: array
+  items:
+    type: object
+    additionalProperties: false
+    required:
+      - group_id
+      - group_name
+      - manga_id
+      - manga_name
+      - rating
+    properties:
+      group_id: { type: string, format: uuid }
+      group_name: { type: string }
+      manga_id: { type: string, format: uuid }
+      manga_name: { type: string }
+      rating:
+        description: Predicted log(page_count + 1). Higher is a better match.
+        type: number
+
 FrequentItemsets:
   type: array
   items:
     type: object
+    additionalProperties: false
+    required:
+      - items
+      - freq
     properties:
-      items:
-        type: array
-        items:
-          type: string
-      freq:
-        type: integer
-  example:
-    [
-      { "items": ["Historical", "Long Strip", "Web Comic"], "freq": 819 },
-      { "items": ["Historical", "Long Strip", "Romance"], "freq": 757 }
-    ]
+      items: { type: array, minItems: 1, items: { type: string } }
+      freq: { type: integer, minimum: 0 }
 
 AssociationRules:
   type: array
   items:
     type: object
+    additionalProperties: false
+    required:
+      - antecedent
+      - consequent
+      - confidence
+      - lift
+      - support
     properties:
-      antecedent:
-        type: array
-        items:
-          type: string
-      consequent:
-        type: array
-        items:
-          type: string
-      confidence:
-        type: number
-      lift:
-        type: number
-      support:
-        type: number
-  example:
-    [
-      {
-        "antecedent": ["Long Strip", "Full Color", "Comedy"],
-        "consequent": ["Drama"],
-        "confidence": 0.4057771664,
-        "lift": 1.3330964865,
-        "support": 0.0137285927
-      },
-      {
-        "antecedent": ["Long Strip", "Full Color", "Comedy"],
-        "consequent": ["Romance"],
-        "confidence": 0.6226501605,
-        "lift": 1.5541301717,
-        "support": 0.0210660213
-      }
-    ]
+      antecedent: { type: array, items: { type: string } }
+      consequent: { type: array, items: { type: string } }
+      confidence: { type: number, minimum: 0, maximum: 1 }
+      lift: { type: number, minimum: 0 }
+      support: { type: number, minimum: 0, maximum: 1 }
 
-Recommendation:
+AssociationNetwork:
+  type: object
+  additionalProperties: false
+  required:
+    - nodes
+    - edges
+  properties:
+    nodes: { type: array, items: { $ref: "#/NetworkNode" } }
+    edges: { type: array, items: { $ref: "#/NetworkEdge" } }
+
+NetworkNode:
+  type: object
+  additionalProperties: false
+  required:
+    - id
+    - x
+    - y
+    - size
+    - color
+    - attributes
+  properties:
+    id: { type: string }
+    x: { type: number }
+    y: { type: number }
+    size: { type: number }
+    color: { type: string }
+    attributes: { type: object }
+
+NetworkEdge:
+  type: object
+  additionalProperties: false
+  required:
+    - id
+    - source
+    - target
+    - size
+    - color
+    - attributes
+  properties:
+    id: { type: string }
+    source:
+      description: The id of a node.
+      type: string
+    target:
+      description: The id of a node.
+      type: string
+    size: { type: number }
+    color: { type: string }
+    attributes: { type: object }
+
+TagVectors:
+  type: object
+  additionalProperties: false
+  required:
+    - emb
+  properties:
+    emb:
+      description: The vector for each tag, by the name of the tag.
+      type: object
+      additionalProperties:
+        type: array
+        minItems: 16
+        maxItems: 16
+        items: { type: number }
+
+TagOrder:
   type: array
   items:
     type: object
+    additionalProperties: false
+    required:
+      - name
+      - group
+      - support
+      - emb
     properties:
-      id:
+      name: { type: string }
+      group: { $ref: "#/TagGroup" }
+      support: { type: number, minimum: 0, maximum: 1 }
+      emb: { type: number }
+
+TagGroup:
+  type: string
+  enum: [content, format, genre, theme]
+
+MangaSummaries:
+  description: The counts are null for manga without any chapters.
+  type: array
+  items:
+    type: object
+    additionalProperties: false
+    required:
+      - id
+      - name
+      - createdAt
+      - chapter_count
+      - page_count
+    properties:
+      id: { type: string, format: uuid }
+      name: { type: string }
+      createdAt: { type: string, format: date-time }
+      chapter_count: { type: integer, minimum: 0, nullable: true }
+      page_count: { type: integer, minimum: 0, nullable: true }
+
+GroupSummaries:
+  type: array
+  items:
+    type: object
+    additionalProperties: false
+    required:
+      - group_id
+      - group_name
+      - manga_count
+      - total_chapters
+      - total_pages
+    properties:
+      group_id: { type: string, format: uuid }
+      group_name: { type: string }
+      manga_count: { type: integer, minimum: 0 }
+      total_chapters: { type: integer, minimum: 0 }
+      total_pages: { type: integer, minimum: 0 }
+
+MangaInfo:
+  description: Fields without a value are left out.
+  type: array
+  minItems: 1
+  maxItems: 1
+  items:
+    type: object
+    additionalProperties: false
+    required:
+      - id
+      - name
+      - createdAt
+      - updatedAt
+      - availableTranslatedLanguages
+      - originalLanguage
+      - status
+      - contentRating
+    properties:
+      id: { type: string, format: uuid }
+      name: { type: string }
+      description: { type: string }
+      createdAt: { type: string, format: date-time }
+      updatedAt: { type: string, format: date-time }
+      availableTranslatedLanguages: { type: array, items: { type: string } }
+      originalLanguage: { type: string }
+      publicationDemographic: { type: string, enum: [shounen, shoujo, josei, seinen] }
+      status: { type: string, enum: [ongoing, completed, hiatus, cancelled] }
+      year: { type: integer }
+      contentRating: { type: string, enum: [safe, suggestive, erotica, pornographic] }
+      chapter_count: { type: integer, minimum: 0 }
+      page_count: { type: integer, minimum: 0 }
+      tags: { type: array, items: { $ref: "#/Tag" } }
+
+Tag:
+  type: object
+  additionalProperties: false
+  required:
+    - name
+    - group
+  properties:
+    name: { type: string }
+    group: { $ref: "#/TagGroup" }
+
+GroupInfo:
+  description: Fields without a value are left out.
+  type: array
+  minItems: 1
+  maxItems: 1
+  items:
+    type: object
+    additionalProperties: false
+    required:
+      - id
+      - name
+      - createdAt
+      - updatedAt
+      - inactive
+    properties:
+      id: { type: string, format: uuid }
+      name: { type: string }
+      description: { type: string }
+      createdAt: { type: string, format: date-time }
+      updatedAt: { type: string, format: date-time }
+      inactive: { type: boolean }
+
+GroupManga:
+  type: array
+  items:
+    type: object
+    additionalProperties: false
+    required:
+      - group_id
+      - group_name
+      - manga_id
+      - manga_name
+      - lang
+      - chapter_count
+      - page_count
+    properties:
+      group_id: { type: string, format: uuid }
+      group_name: { type: string }
+      manga_id: { type: string, format: uuid }
+      manga_name: { type: string }
+      lang:
+        description: The language of the manga name.
         type: string
-        format: uuid
-      name:
-        type: string
-      rec_id:
-        type: string
-        format: uuid
-      rec_name:
-        type: string
-      score:
-        type: number
-  example:
-    [
-      {
-        "id": "a1c7c817-4e59-43b7-9365-09675a149a6f",
-        "name": "One Piece",
-        "rec_id": "fe8376fa-b429-4fff-a236-0374b099a16b",
-        "rec_name": "MONSTERS",
-        "distance": 0.015141048958285164
-      }
-    ]
+      chapter_count: { type: integer, minimum: 0 }
+      page_count: { type: integer, minimum: 0 }
+
+PlotManifest:
+  type: array
+  items:
+    type: object
+    additionalProperties: false
+    required:
+      - path
+      - model
+      - group
+      - tag
+      - reducer
+    properties:
+      path: { type: string }
+      model: { $ref: "#/PlotModel" }
+      group: { $ref: "#/PlotGroup" }
+      tag: { type: string }
+      reducer: { $ref: "#/PlotReducer" }
+
+PlotModel:
+  type: string
+  enum: [lsi, word2vec, network-euclidean, network-cosine, network-adj-cosine]
+
+PlotGroup:
+  type: string
+  enum: [genre, theme]
+
+PlotReducer:
+  type: string
+  enum: [PCA, TSNE, UMAP]
+
+# this comes from MangaDex, so it stays open to new fields
+RecentFeed:
+  type: object
+  required: [result, data]
+  properties:
+    result: { type: string, enum: [ok] }
+    response: { type: string }
+    limit: { type: integer }
+    offset: { type: integer }
+    total: { type: integer }
+    data:
+      type: array
+      maxItems: 100
+      items:
+        type: object
+        required: [id, type, attributes]
+        properties:
+          id: { type: string, format: uuid }
+          type: { type: string, enum: [manga] }
+          attributes:
+            type: object
+            required: [title, updatedAt, tags]
+            properties:
+              title:
+                description: Titles by language code. There is not always an English one.
+                type: object
+                additionalProperties: { type: string }
+              updatedAt: { type: string, format: date-time }
+              tags: { type: array, items: { type: object } }
+
+Error:
+  type: object
+  additionalProperties: false
+  required: [message]
+  properties:
+    message: { type: string }

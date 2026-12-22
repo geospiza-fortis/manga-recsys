@@ -27,25 +27,34 @@ The spec is rendered via redoc on http://localhost:5173/openapi.
 A separate instance of redoc is available on http://localhost:4001.
 On platforms other than Windows, the standalone redoc instance should provide hot-reloading.
 
-Use [schemathesis](https://github.com/schemathesis/schemathesis) to test the openapi spec.
-If you are simply developing against the production service, you can use the following command without any dependencies:
+Use [schemathesis](https://github.com/schemathesis/schemathesis) to check that responses match the openapi spec.
+It is one of the poetry dev dependencies.
+The schemas don't allow undocumented fields, so update the spec along with the data.
 
 ```bash
-st run --checks all https://manga-recsys.geospiza.me/openapi/openapi.yaml --base-url https://manga-recsys.geospiza.me --hypothesis-phases=explicit
-```
+# use https://manga-recsys.geospiza.me to test production instead
+HOST=http://localhost:5173
 
-If you are developing locally, use the following command:
-
-```bash
-# for anything with a uuid in it
-st run --checks all http://localhost:5173/openapi/openapi.yaml --base-url http://localhost:5173 --hypothesis-phases=explicit
+# routes with a uuid or other path parameters, using the examples in the spec
+st run --checks all $HOST/openapi/openapi.yaml --base-url $HOST --hypothesis-phases=explicit \
+  --tag manga-recommendation --tag group-recommendation --tag metadata --tag embedding-plots
 
 # everything else
-st run --checks all http://localhost:5173/openapi/openapi.yaml --base-url http://localhost:5173 --tag static
+st run --checks all $HOST/openapi/openapi.yaml --base-url $HOST \
+  --hypothesis-phases=generate --hypothesis-max-examples=1 --tag static --tag feed
 ```
 
-We use explicit to avoid hypothesis generating too many examples.
-This needs to be configured explicitly, because we can't otherwise test all the paths in one go.
+These need to be separate, because `explicit` skips routes without parameters, and `generate` makes up ids that don't exist.
+The `download` tag is left out on purpose, because schemathesis would download every dataset in full.
+
+[Cloud Build](cloudbuild.yaml) runs the same checks before each deploy, except for the feed, which depends on MangaDex being up.
+
+### testing the app
+
+```bash
+cd app
+npm test
+```
 
 ## notes
 

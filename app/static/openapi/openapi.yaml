@@ -1,106 +1,585 @@
-openapi: 3.0.0
+openapi: 3.0.3
 info:
   title: manga-recsys
-  description: API routes for recommendation
   version: 0.11.0
+  description: |
+    API routes for recommendation.
+
+    Everything except for the feed is a static file from a snapshot taken in December 2022.
+    These routes answer with a `302` redirect to a storage bucket, so clients have to follow redirects.
+    A few small files can be served without a redirect by setting `server=true`.
+
+    Paths that are not part of the API return a `404` with a JSON body.
+    A valid path to a file that does not exist, such as an unknown id, still redirects.
+    The error then comes from the storage bucket, as XML.
 servers:
   - url: https://manga-recsys.geospiza.me
     description: Production instance
+# no authentication
+security: []
 tags:
   - name: manga-recommendation
     description: |
       Manga recommendations.
     externalDocs:
       description: See the manga page for more details.
-      url: ./manga
+      url: https://manga-recsys.geospiza.me/manga
+  - name: group-recommendation
+    description: |
+      Manga recommendations for scanlation groups.
+    externalDocs:
+      description: See the groups page for more details.
+      url: https://manga-recsys.geospiza.me/groups
   - name: tag-rules
     description: |
       Tag rules through association rule mining.
     externalDocs:
       description: See the tag-rules page for more details.
-      url: ./tag-rules
+      url: https://manga-recsys.geospiza.me/tag-rules
+  - name: tag-embedding
+    description: |
+      Tag vectors from the word2vec model.
+  - name: metadata
+    description: |
+      Details about manga and scanlation groups.
+  - name: embedding-plots
+    description: |
+      Plots of the manga embeddings.
+    externalDocs:
+      description: See the manga/embedding-plots page for more details.
+      url: https://manga-recsys.geospiza.me/manga/embedding-plots
+  - name: download
+    description: |
+      Full datasets. These are large, up to 190 MB each.
+    externalDocs:
+      description: See the data page for more details.
+      url: https://manga-recsys.geospiza.me/data
+  - name: feed
+    description: |
+      Recent updates from MangaDex.
+    externalDocs:
+      description: See the manga/feed page for more details.
+      url: https://manga-recsys.geospiza.me/manga/feed
   - name: static
     description: |
-      Static data.
-      This tag is used for static data that is not updated frequently, and does
-      not require a uuid parameter. This is primarily a tag for testing routes.
+      JSON files that do not require any path parameters.
+      This is primarily a tag for testing routes.
 paths:
+  /api/v1/models/manga-tags-lsi/recommendations/{id}.json:
+    parameters:
+      - $ref: "./components/parameters.yaml#/manga_id"
+    get:
+      tags:
+        - manga-recommendation
+      operationId: getMangaRecommendationsLsi
+      summary: manga tags lsi recommendations
+      description: |
+        The closest manga by tags, ordered by ascending distance.
+        The list can include the requested manga itself, usually first, so filter out rows where `rec_id` equals `id`.
+      responses:
+        "200":
+          description: The file, after following the redirect
+          content:
+            application/json:
+              schema:
+                $ref: "./components/schemas.yaml#/MangaRecommendations"
+        "302":
+          $ref: "./components/responses.yaml#/Redirect"
+        "403":
+          $ref: "./components/responses.yaml#/MissingFileForbidden"
+        "404":
+          $ref: "./components/responses.yaml#/MissingFile"
+  /api/v1/models/manga-tags-word2vec/recommendations/{id}.json:
+    parameters:
+      - $ref: "./components/parameters.yaml#/manga_id"
+    get:
+      tags:
+        - manga-recommendation
+      operationId: getMangaRecommendationsWord2Vec
+      summary: manga tags word2vec recommendations
+      description: |
+        The closest manga by tags, ordered by ascending distance.
+        The list can include the requested manga itself, usually first, so filter out rows where `rec_id` equals `id`.
+      responses:
+        "200":
+          description: The file, after following the redirect
+          content:
+            application/json:
+              schema:
+                $ref: "./components/schemas.yaml#/MangaRecommendations"
+        "302":
+          $ref: "./components/responses.yaml#/Redirect"
+        "403":
+          $ref: "./components/responses.yaml#/MissingFileForbidden"
+        "404":
+          $ref: "./components/responses.yaml#/MissingFile"
+  /api/v1/models/manga-tags-network-euclidean/recommendations/{id}.json:
+    parameters:
+      - $ref: "./components/parameters.yaml#/manga_id"
+    get:
+      tags:
+        - manga-recommendation
+      operationId: getMangaRecommendationsNetworkEuclidean
+      summary: manga tags network laplacian with euclidean distance recommendations
+      description: |
+        The closest manga by tags, ordered by ascending distance.
+        The list can include the requested manga itself, usually first, so filter out rows where `rec_id` equals `id`.
+      responses:
+        "200":
+          description: The file, after following the redirect
+          content:
+            application/json:
+              schema:
+                $ref: "./components/schemas.yaml#/MangaRecommendations"
+        "302":
+          $ref: "./components/responses.yaml#/Redirect"
+        "403":
+          $ref: "./components/responses.yaml#/MissingFileForbidden"
+        "404":
+          $ref: "./components/responses.yaml#/MissingFile"
+  /api/v1/models/manga-tags-network-cosine/recommendations/{id}.json:
+    parameters:
+      - $ref: "./components/parameters.yaml#/manga_id"
+    get:
+      tags:
+        - manga-recommendation
+      operationId: getMangaRecommendationsNetworkCosine
+      summary: manga tags network laplacian with cosine distance recommendations
+      description: |
+        The closest manga by tags, ordered by ascending distance.
+        The list can include the requested manga itself, usually first, so filter out rows where `rec_id` equals `id`.
+      responses:
+        "200":
+          description: The file, after following the redirect
+          content:
+            application/json:
+              schema:
+                $ref: "./components/schemas.yaml#/MangaRecommendations"
+        "302":
+          $ref: "./components/responses.yaml#/Redirect"
+        "403":
+          $ref: "./components/responses.yaml#/MissingFileForbidden"
+        "404":
+          $ref: "./components/responses.yaml#/MissingFile"
+  /api/v1/models/manga-tags-network-adj-cosine/recommendations/{id}.json:
+    parameters:
+      - $ref: "./components/parameters.yaml#/manga_id"
+    get:
+      tags:
+        - manga-recommendation
+      operationId: getMangaRecommendationsNetworkAdjCosine
+      summary: manga tags network adjacency matrix with cosine distance recommendations
+      description: |
+        The closest manga by tags, ordered by ascending distance.
+        The list can include the requested manga itself, usually first, so filter out rows where `rec_id` equals `id`.
+      responses:
+        "200":
+          description: The file, after following the redirect
+          content:
+            application/json:
+              schema:
+                $ref: "./components/schemas.yaml#/MangaRecommendations"
+        "302":
+          $ref: "./components/responses.yaml#/Redirect"
+        "403":
+          $ref: "./components/responses.yaml#/MissingFileForbidden"
+        "404":
+          $ref: "./components/responses.yaml#/MissingFile"
+  /api/v1/models/group-manga/recommendations/{group_id}.json:
+    parameters:
+      - $ref: "./components/parameters.yaml#/group_id"
+    get:
+      tags:
+        - group-recommendation
+      operationId: getGroupRecommendations
+      summary: manga recommendations for a scanlation group
+      description: |
+        Manga that a group might translate, from collaborative filtering on page counts.
+        The list can include manga that the group has already translated.
+      responses:
+        "200":
+          description: The file, after following the redirect
+          content:
+            application/json:
+              schema:
+                $ref: "./components/schemas.yaml#/GroupRecommendations"
+        "302":
+          $ref: "./components/responses.yaml#/Redirect"
+        "403":
+          $ref: "./components/responses.yaml#/MissingFileForbidden"
+        "404":
+          $ref: "./components/responses.yaml#/MissingFile"
   /api/v1/models/tag-rules/association_rules.json:
     get:
       tags:
         - tag-rules
         - static
+      operationId: getAssociationRules
       summary: association rules
+      parameters:
+        - $ref: "./components/parameters.yaml#/server"
       responses:
         "200":
-          description: OK
+          description: The file, either proxied or after following the redirect
           content:
             application/json:
               schema:
                 $ref: "./components/schemas.yaml#/AssociationRules"
+        "302":
+          $ref: "./components/responses.yaml#/Redirect"
   /api/v1/models/tag-rules/freq_itemsets.json:
     get:
       tags:
         - tag-rules
         - static
+      operationId: getFrequentItemsets
       summary: frequent itemsets
+      parameters:
+        - $ref: "./components/parameters.yaml#/server"
       responses:
         "200":
-          description: OK
+          description: The file, either proxied or after following the redirect
           content:
             application/json:
               schema:
                 $ref: "./components/schemas.yaml#/FrequentItemsets"
-  /api/v1/models/manga-tags-lsi/recommendations/{id}.json:
-    parameters: &manga-tags-parameters
-      - $ref: "./components/parameters.yaml#/id"
-    get: &manga-tags-recommendations
+        "302":
+          $ref: "./components/responses.yaml#/Redirect"
+  /api/v1/models/tag-rules/gephi_assoc.json:
+    get:
       tags:
-        - manga-recommendation
-      summary: manga tags lsi recommendations
+        - tag-rules
+        - static
+      operationId: getAssociationNetwork
+      summary: association rules as a network, with a layout from Gephi
+      parameters:
+        - $ref: "./components/parameters.yaml#/server"
       responses:
         "200":
-          description: OK
+          description: The file, either proxied or after following the redirect
           content:
             application/json:
               schema:
-                $ref: "./components/schemas.yaml#/Recommendation"
+                $ref: "./components/schemas.yaml#/AssociationNetwork"
+        "302":
+          $ref: "./components/responses.yaml#/Redirect"
+  /api/v1/models/manga-tags-word2vec/word2vec.json:
+    get:
+      tags:
+        - tag-embedding
+        - static
+      operationId: getTagVectors
+      summary: word2vec vector for each tag
+      parameters:
+        - $ref: "./components/parameters.yaml#/server"
+      responses:
+        "200":
+          description: The file, either proxied or after following the redirect
+          content:
+            application/json:
+              schema:
+                $ref: "./components/schemas.yaml#/TagVectors"
+        "302":
+          $ref: "./components/responses.yaml#/Redirect"
+  /api/v1/models/manga-tags-word2vec/tags-euclidean.json:
+    get:
+      tags:
+        - tag-embedding
+        - static
+      operationId: getTagOrderEuclidean
+      summary: tags on a one-dimensional euclidean embedding
+      description: |
+        Places similar tags near each other, for example to order the axes of a chart.
+      parameters:
+        - $ref: "./components/parameters.yaml#/server"
+      responses:
+        "200":
+          description: The file, either proxied or after following the redirect
+          content:
+            application/json:
+              schema:
+                $ref: "./components/schemas.yaml#/TagOrder"
+        "302":
+          $ref: "./components/responses.yaml#/Redirect"
+  /api/v1/models/manga-tags-word2vec/tags-hyperboloid.json:
+    get:
+      tags:
+        - tag-embedding
+        - static
+      operationId: getTagOrderHyperboloid
+      summary: tags on a one-dimensional hyperboloid embedding
+      description: |
+        Places similar tags near each other, for example to order the axes of a chart.
+      parameters:
+        - $ref: "./components/parameters.yaml#/server"
+      responses:
+        "200":
+          description: The file, either proxied or after following the redirect
+          content:
+            application/json:
+              schema:
+                $ref: "./components/schemas.yaml#/TagOrder"
+        "302":
+          $ref: "./components/responses.yaml#/Redirect"
+  /api/v1/metadata/manga_info_slim.json:
+    get:
+      tags:
+        - metadata
+        - static
+      operationId: listManga
+      summary: all manga, with a few fields each
+      responses:
+        "200":
+          description: The file, after following the redirect
+          content:
+            application/json:
+              schema:
+                $ref: "./components/schemas.yaml#/MangaSummaries"
+        "302":
+          $ref: "./components/responses.yaml#/Redirect"
+  /api/v1/metadata/group_summary.json:
+    get:
+      tags:
+        - metadata
+        - static
+      operationId: listGroups
+      summary: all scanlation groups, with totals
+      responses:
+        "200":
+          description: The file, after following the redirect
+          content:
+            application/json:
+              schema:
+                $ref: "./components/schemas.yaml#/GroupSummaries"
+        "302":
+          $ref: "./components/responses.yaml#/Redirect"
+  /api/v1/metadata/manga_info/{id}.json:
+    parameters:
+      - $ref: "./components/parameters.yaml#/manga_id"
+    get:
+      tags:
+        - metadata
+      operationId: getManga
+      summary: manga details
+      description: |
+        A list with a single entry.
+      responses:
+        "200":
+          description: The file, after following the redirect
+          content:
+            application/json:
+              schema:
+                $ref: "./components/schemas.yaml#/MangaInfo"
+        "302":
+          $ref: "./components/responses.yaml#/Redirect"
         "403":
-          description: No recommendations for this id (the bucket does not reveal which files exist)
-  /api/v1/models/manga-tags-word2vec/recommendations/{id}.json:
-    parameters: *manga-tags-parameters
+          $ref: "./components/responses.yaml#/MissingFileForbidden"
+        "404":
+          $ref: "./components/responses.yaml#/MissingFile"
+  /api/v1/metadata/group_info/{group_id}.json:
+    parameters:
+      - $ref: "./components/parameters.yaml#/group_id"
     get:
-      <<: *manga-tags-recommendations
-      summary: manga tags word2vec recommendations
-  /api/v1/models/manga-tags-network-euclidean/recommendations/{id}.json:
-    parameters: *manga-tags-parameters
+      tags:
+        - metadata
+      operationId: getGroup
+      summary: scanlation group details
+      description: |
+        A list with a single entry.
+      responses:
+        "200":
+          description: The file, after following the redirect
+          content:
+            application/json:
+              schema:
+                $ref: "./components/schemas.yaml#/GroupInfo"
+        "302":
+          $ref: "./components/responses.yaml#/Redirect"
+        "403":
+          $ref: "./components/responses.yaml#/MissingFileForbidden"
+        "404":
+          $ref: "./components/responses.yaml#/MissingFile"
+  /api/v1/metadata/group_manga/{group_id}.json:
+    parameters:
+      - $ref: "./components/parameters.yaml#/group_id"
     get:
-      <<: *manga-tags-recommendations
-      summary: manga tags network laplacian with euclidean distance recommendations
-  /api/v1/models/manga-tags-network-cosine/recommendations/{id}.json:
-    parameters: *manga-tags-parameters
+      tags:
+        - metadata
+      operationId: listGroupManga
+      summary: manga translated by a scanlation group
+      responses:
+        "200":
+          description: The file, after following the redirect
+          content:
+            application/json:
+              schema:
+                $ref: "./components/schemas.yaml#/GroupManga"
+        "302":
+          $ref: "./components/responses.yaml#/Redirect"
+        "403":
+          $ref: "./components/responses.yaml#/MissingFileForbidden"
+        "404":
+          $ref: "./components/responses.yaml#/MissingFile"
+  /api/v1/data/manga-tags-plots/manifest.json:
     get:
-      <<: *manga-tags-recommendations
-      summary: manga tags network laplacian with cosine distance recommendations
-  /api/v1/models/manga-tags-network-adj-cosine/recommendations/{id}.json:
-    parameters: *manga-tags-parameters
+      tags:
+        - embedding-plots
+        - static
+      operationId: listEmbeddingPlots
+      summary: all embedding plots
+      responses:
+        "200":
+          description: The file, after following the redirect
+          content:
+            application/json:
+              schema:
+                $ref: "./components/schemas.yaml#/PlotManifest"
+        "302":
+          $ref: "./components/responses.yaml#/Redirect"
+  /api/v1/data/manga-tags-plots/{model}/{group}/{tag}/{reducer}.png:
+    parameters:
+      - $ref: "./components/parameters.yaml#/plot_model"
+      - $ref: "./components/parameters.yaml#/plot_group"
+      - $ref: "./components/parameters.yaml#/plot_tag"
+      - $ref: "./components/parameters.yaml#/plot_reducer"
     get:
-      <<: *manga-tags-recommendations
-      summary: manga tags network adjacency matrix with cosine distance recommendations
+      tags:
+        - embedding-plots
+      operationId: getEmbeddingPlot
+      summary: embedding plot
+      description: |
+        See the manifest for the combinations that exist.
+      responses:
+        "200":
+          description: The file, after following the redirect
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+        "302":
+          $ref: "./components/responses.yaml#/Redirect"
+        "403":
+          $ref: "./components/responses.yaml#/MissingFileForbidden"
+        "404":
+          $ref: "./components/responses.yaml#/MissingFile"
+  /api/v1/data/manga.parquet:
+    get:
+      tags:
+        - download
+      operationId: downloadMangaParquet
+      summary: manga dataset as parquet
+      responses:
+        "200":
+          description: The file, after following the redirect
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "302":
+          $ref: "./components/responses.yaml#/Redirect"
+  /api/v1/data/manga.ndjson.gz:
+    get:
+      tags:
+        - download
+      operationId: downloadMangaNdjson
+      summary: raw manga scrape as gzipped ndjson
+      description: |
+        Also available as `/api/v1/data/manga.ndjson`, which redirects to the same compressed file.
+      responses:
+        "200":
+          description: The file, after following the redirect
+          content:
+            application/gzip:
+              schema:
+                type: string
+                format: binary
+        "302":
+          $ref: "./components/responses.yaml#/Redirect"
+  /api/v1/data/chapter.parquet:
+    get:
+      tags:
+        - download
+      operationId: downloadChapterParquet
+      summary: chapter dataset as parquet
+      responses:
+        "200":
+          description: The file, after following the redirect
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "302":
+          $ref: "./components/responses.yaml#/Redirect"
+  /api/v1/data/chapter.ndjson.gz:
+    get:
+      tags:
+        - download
+      operationId: downloadChapterNdjson
+      summary: raw chapter scrape as gzipped ndjson
+      description: |
+        Also available as `/api/v1/data/chapter.ndjson`, which redirects to the same compressed file.
+      responses:
+        "200":
+          description: The file, after following the redirect
+          content:
+            application/gzip:
+              schema:
+                type: string
+                format: binary
+        "302":
+          $ref: "./components/responses.yaml#/Redirect"
+  /api/v1/data/group.parquet:
+    get:
+      tags:
+        - download
+      operationId: downloadGroupParquet
+      summary: group dataset as parquet
+      responses:
+        "200":
+          description: The file, after following the redirect
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "302":
+          $ref: "./components/responses.yaml#/Redirect"
+  /api/v1/data/group.ndjson.gz:
+    get:
+      tags:
+        - download
+      operationId: downloadGroupNdjson
+      summary: raw group scrape as gzipped ndjson
+      description: |
+        Also available as `/api/v1/data/group.ndjson`, which redirects to the same compressed file.
+      responses:
+        "200":
+          description: The file, after following the redirect
+          content:
+            application/gzip:
+              schema:
+                type: string
+                format: binary
+        "302":
+          $ref: "./components/responses.yaml#/Redirect"
   /api/v1/feed/recent:
     get:
       tags:
         - feed
+      operationId: getRecentFeed
       summary: fetch recent manga updates
       description: |
-        Fetches recent manga updates from the MangaDex feed, with caching.
-        Will update once an hour and return the 100 most recent entries.
-        It accepts no parameters.
-        See [the MangaDex Manga documentation](https://api.mangadex.org/docs/redoc.html#tag/Manga/operation/get-search-manga)
+        The 100 most recently updated manga on MangaDex with an English translation, cached for 5 minutes.
+        The content is passed through as-is, see [the MangaDex documentation](https://api.mangadex.org/docs/redoc.html#tag/Manga/operation/get-search-manga) for all of the fields.
       responses:
         "200":
           description: OK
           content:
             application/json:
               schema:
-                type: object
+                $ref: "./components/schemas.yaml#/RecentFeed"
+        "502":
+          $ref: "./components/responses.yaml#/FeedUnavailable"
