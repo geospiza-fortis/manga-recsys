@@ -191,6 +191,15 @@ resource "google_cloud_run_v2_service" "default" {
     }
     containers {
       image = "gcr.io/${local.project_id}/${local.repo_name}-app:latest"
+      resources {
+        limits = {
+          cpu    = "1000m"
+          memory = "512Mi"
+        }
+        // must be explicit once resources is set, otherwise CPU is always billed
+        cpu_idle          = true
+        startup_cpu_boost = true
+      }
     }
   }
 

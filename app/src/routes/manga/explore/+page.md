@@ -5,9 +5,12 @@
     import { page } from '$app/stores'
     import { goto } from "$app/navigation";
     import { browser } from '$app/environment';
-    export let data;
+    import { onMount } from "svelte";
+    import { fetchTable } from "$lib/fetch-table.js";
+    let manga_info;
+    let failed = false;
     let selected_id = $page.url.searchParams.get("id", null);
-    $: selected_name = data.manga_info.find(manga => manga.id === selected_id)?.name;
+    $: selected_name = manga_info?.find(manga => manga.id === selected_id)?.name ?? "...";
 
     function mutateQueryParams(id) {
         if (id === null) return;
@@ -16,6 +19,15 @@
         history.replaceState({}, '', `${$page.url.pathname}?${query}`);
     }
     $: browser && mutateQueryParams(selected_id);
+
+    onMount(async () => {
+        try {
+            manga_info = await fetchTable("manga_info_slim.json");
+        } catch (e) {
+            console.error(e);
+            failed = true;
+        }
+    });
 </script>
 
 # manga explore
@@ -32,7 +44,13 @@ See the [manga embedding plots](/manga/embedding-plots) page for plots of the ma
 
 Click on a row to see recommendations for that manga.
 
-<MangaInfoTable data={data.manga_info} bind:selected_id />
+{#if manga_info}
+<MangaInfoTable data={manga_info} bind:selected_id />
+{:else if failed}
+<p>Could not load the manga list. Try reloading the page.</p>
+{:else}
+<p>Loading manga...</p>
+{/if}
 
 {#if selected_id}
 

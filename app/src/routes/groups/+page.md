@@ -2,8 +2,20 @@
   import GroupSummaryTable from "./GroupSummaryTable.svelte";
   import GroupMangaTable from "./GroupMangaTable.svelte";
   import GroupMangaRecommendationTable from "./GroupMangaRecommendationTable.svelte"
-  export let data;
+  import { onMount } from "svelte";
+  import { fetchTable } from "$lib/fetch-table.js";
+  let group_summary;
+  let failed = false;
   let selected_group_id = null;
+
+  onMount(async () => {
+    try {
+      group_summary = await fetchTable("group_summary.json");
+    } catch (e) {
+      console.error(e);
+      failed = true;
+    }
+  });
 </script>
 
 # groups
@@ -14,7 +26,13 @@ A scanlation group is a group of people who translate manga into their own langu
 
 Click on a row to see the manga that the group has translated.
 
-<GroupSummaryTable data={data.group_summary} bind:selected_group_id />
+{#if group_summary}
+<GroupSummaryTable data={group_summary} bind:selected_group_id />
+{:else if failed}
+<p>Could not load the group list. Try reloading the page.</p>
+{:else}
+<p>Loading groups...</p>
+{/if}
 
 {#if selected_group_id}
 
