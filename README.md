@@ -111,6 +111,16 @@ manga-recsys sync download
 manga-recsys sync upload-gz
 ```
 
+Raw scrapes are published compressed, since uncompressed downloads are most of the hosting cost.
+Compress them before running `sync upload`, which copies everything in `data/raw`:
+
+```bash
+gzip data/raw/*.ndjson
+```
+
+Spark reads the `.ndjson.gz` files directly.
+Files in the bucket are public, but listing them requires access to the project.
+
 ### decompressive transcoding
 
 - https://cloud.google.com/storage/docs/transcoding

@@ -11,7 +11,7 @@ Minor structural transformations have been applied to make it easier to process 
 Download link:
 
 - [manga.parquet](/api/v1/data/manga.parquet)
-- [manga.ndjson](/api/v1/data/manga.ndjson)
+- [manga.ndjson.gz](/api/v1/data/manga.ndjson.gz)
 
 See [MangaDex API documentation for manga](https://api.mangadex.org/docs/docs/manga/).
 
@@ -77,7 +77,7 @@ root
 Download links:
 
 - [chapter.parquet](/api/v1/data/chapter.parquet)
-- [chapter.ndjson](/api/v1/data/chapter.ndjson)
+- [chapter.ndjson.gz](/api/v1/data/chapter.ndjson.gz)
 
 See [MangaDex API documentation for chapter](https://api.mangadex.org/docs/docs/chapter/).
 
@@ -113,7 +113,7 @@ root
 Download link:
 
 - [group.parquet](/api/v1/data/group.parquet)
-- [group.ndjson](/api/v1/data/group.ndjson)
+- [group.ndjson.gz](/api/v1/data/group.ndjson.gz)
 
 See [MangaDex API documentation for group](https://api.mangadex.org/docs/docs/group/).
 

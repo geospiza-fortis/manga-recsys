@@ -1,0 +1,3 @@
+# These redirect to large dataset downloads, which are linked from /data
+User-agent: *
+Disallow: /api/v1/data/

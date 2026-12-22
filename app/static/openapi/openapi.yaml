@@ -65,8 +65,8 @@ paths:
             application/json:
               schema:
                 $ref: "./components/schemas.yaml#/Recommendation"
-        "404":
-          description: Not Found
+        "403":
+          description: No recommendations for this id (the bucket does not reveal which files exist)
   /api/v1/models/manga-tags-word2vec/recommendations/{id}.json:
     parameters: *manga-tags-parameters
     get:

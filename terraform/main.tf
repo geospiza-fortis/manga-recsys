@@ -61,8 +61,14 @@ resource "google_storage_bucket" "cache" {
 
 resource "google_storage_bucket_iam_member" "default-public" {
   bucket = google_storage_bucket.default.name
-  role   = "roles/storage.objectViewer"
+  // read files by name only; objectViewer would also allow listing the bucket
+  role   = "roles/storage.legacyObjectReader"
   member = "allUsers"
+
+  // changing the role replaces this, and the site needs public reads throughout
+  lifecycle {
+    create_before_destroy = true
+  }
 }
 
 

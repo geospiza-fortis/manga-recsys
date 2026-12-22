@@ -20,9 +20,14 @@ const mapping = {
   "data/manga.parquet": "data/processed/2022-12-10-mangadex-manga.parquet",
   "data/chapter.parquet": "data/processed/2022-12-16-mangadex-chapter.parquet",
   "data/group.parquet": "data/processed/2022-12-17-mangadex-group.parquet",
-  "data/manga.ndjson": "data/raw/2022-12-10-mangadex-manga.ndjson",
-  "data/chapter.ndjson": "data/raw/2022-12-16-mangadex-chapter.ndjson",
-  "data/group.ndjson": "data/raw/2022-12-17-mangadex-group.ndjson",
+  // only stored compressed; the old names redirect to the same files. The first
+  // match wins, so the longer names have to come first.
+  "data/manga.ndjson.gz": "data/raw/2022-12-10-mangadex-manga.ndjson.gz",
+  "data/manga.ndjson": "data/raw/2022-12-10-mangadex-manga.ndjson.gz",
+  "data/chapter.ndjson.gz": "data/raw/2022-12-16-mangadex-chapter.ndjson.gz",
+  "data/chapter.ndjson": "data/raw/2022-12-16-mangadex-chapter.ndjson.gz",
+  "data/group.ndjson.gz": "data/raw/2022-12-17-mangadex-group.ndjson.gz",
+  "data/group.ndjson": "data/raw/2022-12-17-mangadex-group.ndjson.gz",
 
   // plots that are "static", probably should rename the data path in the future
   "data/manga-tags-plots": "data/processed/2022-12-27-recommendation-manga-plots",
