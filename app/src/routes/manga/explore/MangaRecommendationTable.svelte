@@ -4,7 +4,8 @@
 
   async function get_manga_recommendation(uid, model) {
     let resp = await fetch(`/api/v1/models/${model}/recommendations/${uid}.json`);
-    let data = await resp.json();
+    // published recommendations can include the manga itself
+    let data = (await resp.json()).filter((d) => d.rec_id !== uid);
     // add in rank number
     data.forEach((d, i) => (d.rank = i + 1));
     return data;

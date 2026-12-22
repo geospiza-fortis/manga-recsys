@@ -12,10 +12,24 @@ from pyspark.ml import Pipeline
 from pyspark.ml.evaluation import RegressionEvaluator
 from pyspark.ml.feature import IndexToString, StringIndexer
 from pyspark.ml.recommendation import ALS
+from pyspark.sql import Window
 from pyspark.sql import functions as F
 
 from manga_recsys.commands.utils import write_df, write_df_per_uid
 from manga_recsys.spark import get_spark
+
+
+def drop_translated(recs, translated, num_recs):
+    """Keep the top recommendations that a group has not already translated."""
+    window = Window.partitionBy("scanlation_group_idx").orderBy(
+        F.desc("rating"), "manga_idx"
+    )
+    return (
+        recs.join(translated, on=["scanlation_group_idx", "manga_idx"], how="left_anti")
+        .withColumn("rank", F.row_number().over(window))
+        .where(F.col("rank") <= num_recs)
+        .drop("rank")
+    )
 
 
 @click.command()
@@ -79,11 +93,20 @@ def group_manga(input_chapter, input_group_manga, output, num_recs, cores, memor
     rmse = evaluator.evaluate(scan_manga_pred)
     print(f"Root-mean-square error = {rmse}")
 
-    user_recs = model.stages[-1].recommendForAllUsers(num_recs)
+    # ALS also recommends manga that the group has already translated. Ask for
+    # enough extra that every group still has num_recs after dropping those.
+    translated = scan_manga_pred.select(
+        F.col("scanlation_group_idx").cast("int"), F.col("manga_idx").cast("int")
+    ).distinct()
+    max_translated = (
+        translated.groupBy("scanlation_group_idx").count().agg(F.max("count")).first()[0]
+    )
+    user_recs = model.stages[-1].recommendForAllUsers(num_recs + max_translated)
 
     exploded_user_recs = user_recs.withColumn(
         "exploded", F.explode("recommendations")
     ).select("scanlation_group_idx", "exploded.*")
+    exploded_user_recs = drop_translated(exploded_user_recs, translated, num_recs)
 
     inverse_pipeline = Pipeline(
         stages=[

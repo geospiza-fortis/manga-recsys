@@ -246,9 +246,17 @@ def generate_manga_tags_network(
     return manga_tags
 
 
-def get_closest(index, mapping, k, query_vector):
-    indices, distances = index.query([query_vector], k=k)
-    return mapping[indices[0]].tolist(), distances[0].tolist()
+def get_closest(index, mapping, k, query_id, query_vector):
+    """Get the k closest items, excluding the query itself."""
+    # The query is in the index, so ask for one extra. It might not be returned
+    # at all if enough other items are tied with it.
+    indices, distances = index.query([query_vector], k=k + 1)
+    closest = [
+        (rec_id, distance)
+        for rec_id, distance in zip(mapping[indices[0]].tolist(), distances[0].tolist())
+        if rec_id != query_id
+    ][:k]
+    return [rec_id for rec_id, _ in closest], [distance for _, distance in closest]
 
 
 def generate_recommendations(
@@ -275,10 +283,13 @@ def generate_recommendations(
     )
 
     # create recommendations using a mapping to get the original ids
-    rec_series = df[vector_col].apply(partial(get_closest, index, df[id_col], k))
+    recs = [
+        get_closest(index, df[id_col], k, query_id, query_vector)
+        for query_id, query_vector in zip(df[id_col], df[vector_col])
+    ]
 
     # generate a new dataframe with the recommendations
-    rec_df = pd.DataFrame(rec_series.tolist(), columns=["recommendations", "distances"])
+    rec_df = pd.DataFrame(recs, columns=["recommendations", "distances"])
     return pd.concat([df, rec_df], axis=1)
 
 
